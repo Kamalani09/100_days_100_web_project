@@ -1,239 +1,243 @@
-// App configuration and state
-let activeTheme = localStorage.getItem("clockTheme") || "classic";
-let primaryTimezone = localStorage.getItem("primaryTimezone") || "local";
-let alarms = JSON.parse(localStorage.getItem("clock_alarms")) || [];
-let worldClocks = JSON.parse(localStorage.getItem("clock_worldClocks")) || [];
-let historyLogs = JSON.parse(localStorage.getItem("clock_historyLogs")) || [];
+<!DOCTYPE html>
+<html lang="en">
 
-let ringingAlarm = null;
-let lastCheckedMinute = "";
-let ringInterval = null;
-let audioCtx = null;
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-// DOM Selectors
-const hoursEl = document.getElementById("hours");
-const minutesEl = document.getElementById("minutes");
-const secondsEl = document.getElementById("seconds");
-const ampmEl = document.getElementById("ampm");
-const dayNameEl = document.getElementById("day-name");
-const fullDateEl = document.getElementById("full-date");
-const timezoneLabel = document.getElementById("timezone-label");
-const alarmStatus = document.getElementById("alarm-status");
-const toast = document.getElementById("toast");
-const alarmPopup = document.getElementById("alarm-popup");
-const popupAlarmTitle = document.getElementById("popup-alarm-title");
-const popupAlarmTime = document.getElementById("popup-alarm-time");
-const popupAlarmLabel = document.getElementById("popup-alarm-label");
-const alarmSound = document.getElementById("alarm-sound");
+  <title>Neon Digital Clock & Alarm Center</title>
 
-// Supported timezones
-const TIMEZONES = [
-  { id: "local", name: "Local Time" },
-  { id: "UTC", name: "UTC / GMT" },
-  { id: "Asia/Kolkata", name: "Kolkata (India)" },
-  { id: "Asia/Tokyo", name: "Tokyo (Japan)" },
-  { id: "Europe/London", name: "London (UK)" },
-  { id: "America/New_York", name: "New York" }
-];
+  <link rel="stylesheet" href="digitalclock.css" />
+  <link rel="icon" href="../favv.png" type="image/x-icon" />
 
-// INIT
-document.addEventListener("DOMContentLoaded", () => {
-  setTheme(activeTheme);
+  <!-- Fonts Support for all premium themes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Poppins:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Audiowide&family=Syncopate:wght@700&display=swap"
+    rel="stylesheet"
+  />
+</head>
 
-  populateTimezoneDropdown();
-  renderAlarmsList();
-  renderWorldClocks();
-  renderHistoryLogs();
-  updateAlarmSummary();
+<body>
 
-  updateClock();
-  setInterval(updateClock, 1000);
-});
+  <div class="background-glow" id="theme-glow"></div>
 
-// ================= THEME =================
-function setTheme(theme) {
-  activeTheme = theme;
-  localStorage.setItem("clockTheme", theme);
+  <main class="clock-app">
 
-  document.body.className = `${theme}-theme`;
+    <!-- Live Status Top Bar -->
+    <div class="top-bar">
+      <div class="live-dot"></div>
+      <p>NEON CLOCK & ALARM NETWORK</p>
+    </div>
 
-  document.querySelectorAll(".theme-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.theme === theme);
-  });
+    <!-- Main Clock Card -->
+    <div class="clock-card" id="main-clock-card">
+      <div class="theme-badge" id="theme-label">
+        CLASSIC MODE
+      </div>
 
-  showToast(`Theme: ${theme}`);
-}
+      <h1 id="day-name">Wednesday</h1>
+      <p id="full-date">20 May 2026</p>
 
-// Extra feature (from fix-theme) - SAFE VERSION
-function setClockFace(face) {
-  const display = document.getElementById('display');
-  const clock = document.getElementById('clock');
+      <div class="clock-time">
+        <span id="hours">12</span>
+        <span class="colon">:</span>
+        <span id="minutes">00</span>
+        <span class="colon">:</span>
+        <span id="seconds">00</span>
+        <span id="ampm" class="ampm">PM</span>
+      </div>
 
-  if (!display || !clock) return;
+      <div class="bottom-info">
+        <div class="info-box">
+          <span class="info-title">Primary Timezone</span>
+          <span id="timezone-label">Local Time</span>
+        </div>
 
-  display.style.opacity = "0.7";
-  clock.style.opacity = "0.7";
+        <div class="info-box">
+          <span class="info-title">Alarms Active</span>
+          <span id="alarm-status">None Active</span>
+        </div>
+      </div>
+    </div>
 
-  setTimeout(() => {
-    display.className = `clock-display ${face}`;
-    clock.className = `clock ${face}`;
-    display.style.opacity = "1";
-    clock.style.opacity = "1";
-  }, 150);
-}
+    <!-- World Clocks Section -->
+    <div class="world-clocks-section">
+      <div class="section-header">
+        <h2>🌍 World Clocks</h2>
+        <button class="add-world-btn" onclick="toggleWorldClockModal()">
+          <span>+ Add Clock</span>
+        </button>
+      </div>
+      <div class="world-clocks-grid" id="world-clocks-list">
+        <!-- World clock cards will be rendered dynamically here -->
+      </div>
+    </div>
 
-// ================= CLOCK =================
-function updateClock() {
-  let now = new Date();
+    <!-- Control Center Panel -->
+    <div class="controls-container">
 
-  if (primaryTimezone !== "local") {
-    now = new Date(now.toLocaleString("en-US", { timeZone: primaryTimezone }));
-  }
+      <!-- Theme Selector Buttons -->
+      <div class="theme-group">
+        <label class="control-label">Select Visual Theme</label>
+        <div class="theme-buttons">
+          <button class="theme-btn classic-btn active" onclick="setTheme('classic')">
+            Classic Green
+          </button>
+          <button class="theme-btn modern-btn" onclick="setTheme('modern')">
+            Modern Blue
+          </button>
+          <button class="theme-btn futuristic-btn" onclick="setTheme('futuristic')">
+            Neon Cyber
+          </button>
+          <button class="theme-btn nebula-btn" onclick="setTheme('nebula')">
+            Nebula Violet
+          </button>
+        </div>
+      </div>
 
-  const h = now.getHours();
-  const m = now.getMinutes();
-  const s = now.getSeconds();
+      <!-- Custom Searchable Timezone Dropdown -->
+      <div class="select-group">
+        <label class="control-label">Search & Set Primary Timezone</label>
+        <div class="custom-select-wrapper" id="primary-timezone-wrapper">
+          <div class="custom-select-trigger" onclick="toggleTimezoneDropdown(event)">
+            <span id="selected-tz-display">Local Time</span>
+            <div class="arrow"></div>
+          </div>
+          <div class="custom-options-container hidden" id="tz-options-container" onclick="event.stopPropagation()">
+            <input type="text" class="timezone-search" id="tz-search-input" placeholder="Type city or region (e.g. London)..." oninput="filterTimezones()" />
+            <div class="custom-options" id="tz-options-list">
+              <!-- Dynamically populated timezone choices -->
+            </div>
+          </div>
+        </div>
+      </div>
 
-  const ampm = h >= 12 ? "PM" : "AM";
-  let hh = h % 12 || 12;
+      <!-- Advanced Alarms Control Center -->
+      <div class="alarm-section">
+        <button class="alarm-toggle-btn" id="alarm-section-toggle" onclick="toggleAlarmSection()">
+          <b>🔔 Manage Alarms</b>
+        </button>
 
-  hoursEl.textContent = String(hh).padStart(2, "0");
-  minutesEl.textContent = String(m).padStart(2, "0");
-  secondsEl.textContent = String(s).padStart(2, "0");
-  ampmEl.textContent = ampm;
+        <div class="alarm-controls hidden" id="alarm-controls">
+          <div class="alarm-input-card">
+            <h3>Set New Alarm</h3>
+            
+            <div class="input-row">
+              <div class="input-field">
+                <label>Alarm Time</label>
+                <input type="time" id="alarm-time" required />
+              </div>
+              <div class="input-field">
+                <label>Label</label>
+                <input type="text" id="alarm-label" placeholder="e.g. Gym, Wake Up" />
+              </div>
+            </div>
 
-  checkAlarms(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-}
+            <div class="input-row">
+              <div class="input-field">
+                <label>Alarm Tone</label>
+                <select id="alarm-tone">
+                  <option value="classic">Classic Digital Beep</option>
+                  <option value="cyber">Cyber Synth Pulse</option>
+                  <option value="retro">Retro Chiptune</option>
+                  <option value="mp3">Standard Tone (MP3)</option>
+                </select>
+              </div>
+              <div class="input-field">
+                <label>Snooze Interval</label>
+                <select id="alarm-snooze">
+                  <option value="5">5 Minutes</option>
+                  <option value="10">10 Minutes</option>
+                  <option value="15">15 Minutes</option>
+                </select>
+              </div>
+            </div>
 
-// ================= ALARMS =================
-function addNewAlarm() {
-  const timeInput = document.getElementById("alarm-time");
-  const labelInput = document.getElementById("alarm-label");
+            <div class="alarm-actions">
+              <button onclick="addNewAlarm()" class="confirm-btn">
+                Add Alarm
+              </button>
+              <button onclick="clearAllAlarms()" class="clear-btn">
+                Clear All
+              </button>
+            </div>
+          </div>
 
-  if (!timeInput.value) return;
+          <!-- Alarms List Container -->
+          <div class="alarms-list-container">
+            <h3>Your Alarms</h3>
+            <div class="alarms-list" id="alarms-list">
+              <p class="empty-list-placeholder">No alarms set. Add one above!</p>
+            </div>
+          </div>
 
-  const alarm = {
-    id: Date.now(),
-    time: timeInput.value,
-    label: labelInput.value || "Alarm",
-    enabled: true,
-    snooze: 5,
-    snoozedTime: null,
-    snoozeCount: 0
-  };
+          <!-- Alarm History Logs Section -->
+          <div class="alarm-history-container">
+            <div class="history-header" onclick="toggleHistoryLogs()">
+              <h3>Alarm History Logs</h3>
+              <span class="chevron" id="history-chevron">▼</span>
+            </div>
+            <div class="history-logs hidden" id="history-logs">
+              <!-- Logs appended dynamically -->
+              <p class="empty-logs-placeholder">History is currently empty.</p>
+            </div>
+          </div>
 
-  alarms.push(alarm);
-  saveAlarms();
-  renderAlarmsList();
-  updateAlarmSummary();
-  showToast("Alarm added");
-}
+        </div>
+      </div>
 
-function checkAlarms(currentTime) {
-  alarms.forEach(alarm => {
-    if (!alarm.enabled) return;
+    </div>
 
-    if (alarm.time === currentTime) {
-      triggerAlarm(alarm);
-    }
-  });
-}
+  </main>
 
-function triggerAlarm(alarm) {
-  ringingAlarm = alarm;
+  <!-- World Clock Timezone Picker Modal -->
+  <div id="world-clock-modal" class="world-modal hidden" onclick="closeWorldClockModal()">
+    <div class="world-modal-card" onclick="event.stopPropagation()">
+      <div class="world-modal-header">
+        <h3>Add Secondary Clock</h3>
+        <button class="close-modal-btn" onclick="closeWorldClockModal()">&times;</button>
+      </div>
+      <div class="world-modal-body">
+        <label>Select Timezone to Add</label>
+        <input type="text" class="timezone-search" id="world-search-input" placeholder="Type city or region to search..." oninput="filterWorldTimezones()" />
+        <div class="world-tz-options" id="world-tz-options-list">
+          <!-- Dynamically populated world timezone choices -->
+        </div>
+      </div>
+    </div>
+  </div>
 
-  popupAlarmTitle.textContent = "Alarm!";
-  popupAlarmTime.textContent = alarm.time;
-  popupAlarmLabel.textContent = alarm.label;
+  <!-- Smooth Toast Notification System -->
+  <div id="toast" class="toast">
+    Alarm Set Successfully
+  </div>
 
-  alarmPopup.classList.remove("hidden");
+  <!-- Alarm Ringing Overlay Popup -->
+  <div id="alarm-popup" class="alarm-popup hidden">
+    <div class="popup-card">
+      <div class="ringing-icon">⏰</div>
+      <h2 id="popup-alarm-title">Alarm Ringing!</h2>
+      <p id="popup-alarm-time">00:00 AM</p>
+      <p id="popup-alarm-label">Your alarm is ready.</p>
 
-  startRinger();
-}
+      <div class="popup-actions">
+        <button onclick="snoozeActiveAlarm()" class="snooze-popup-btn">
+          Snooze
+        </button>
+        <button onclick="stopActiveAlarm()" class="stop-popup-btn">
+          Stop Alarm
+        </button>
+      </div>
+    </div>
+  </div>
 
-function stopActiveAlarm() {
-  stopRinger();
-  alarmPopup.classList.add("hidden");
-  ringingAlarm = null;
-}
+  <!-- Audio Fallback -->
+  <audio id="alarm-sound" src="alarm.mp3"></audio>
 
-function snoozeActiveAlarm() {
-  if (!ringingAlarm) return;
+  <!-- Script Load -->
+  <script src="digitalclock.js"></script>
 
-  ringingAlarm.snoozedTime = Date.now() + 5 * 60000;
-  stopActiveAlarm();
-}
-
-// ================= AUDIO =================
-function initAudio() {
-  if (!audioCtx) {
-    audioCtx = new AudioContext();
-  }
-}
-
-function startRinger() {
-  initAudio();
-
-  ringInterval = setInterval(() => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-
-    osc.type = "sine";
-    osc.frequency.value = 800;
-
-    gain.gain.value = 0.1;
-
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.2);
-  }, 500);
-}
-
-function stopRinger() {
-  clearInterval(ringInterval);
-}
-
-// ================= WORLD CLOCK =================
-function renderWorldClocks() {
-  const container = document.getElementById("world-clocks-list");
-  container.innerHTML = "";
-
-  worldClocks.forEach(tz => {
-    const div = document.createElement("div");
-    div.className = "world-clock";
-    div.innerText = tz;
-    container.appendChild(div);
-  });
-}
-
-// ================= HISTORY =================
-function renderHistoryLogs() {
-  const container = document.getElementById("history-logs");
-  if (!container) return;
-
-  container.innerHTML = historyLogs
-    .map(log => `<div>${log.text}</div>`)
-    .join("");
-}
-
-function addHistoryLog(text) {
-  historyLogs.unshift({ text });
-  localStorage.setItem("clock_historyLogs", JSON.stringify(historyLogs));
-}
-
-// ================= HELPERS =================
-function saveAlarms() {
-  localStorage.setItem("clock_alarms", JSON.stringify(alarms));
-}
-
-function updateAlarmSummary() {
-  alarmStatus.textContent = alarms.filter(a => a.enabled).length + " Active";
-}
-
-function showToast(msg) {
-  toast.textContent = msg;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2000);
-}
+</body>
+</html>
